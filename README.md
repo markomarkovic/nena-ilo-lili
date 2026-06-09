@@ -41,11 +41,16 @@ Either button orientation works; a 4-pin tactile switch just needs one leg on
 make build     # compile (first run downloads the SAMD toolchain; needs network)
 make upload    # flash over USB
 make monitor   # serial monitor
+make upmon     # upload, then open the serial monitor
 ```
 
 PlatformIO runs ephemerally through `uv run --with "platformio>=6.1"` — there is
-no `pyproject.toml` or lockfile. TinyUSB is the copy bundled with the Seeed SAMD
-core; `platformio.ini` only adds its include paths.
+no `pyproject.toml` or lockfile. USB uses the classic Arduino stack with the
+NicoHood **HID-Project** library (Adafruit TinyUSB does not enumerate on the
+XIAO SAMD21).
+
+If a flash ever leaves the board un-enumerated, double-tap RESET to enter the
+UF2 bootloader (it mounts as a disk), then `make upload`.
 
 ## Usage
 

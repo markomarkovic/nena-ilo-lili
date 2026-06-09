@@ -17,8 +17,10 @@ deliberately simple.
 ## Hardware
 
 - **MCU:** Seeeduino XIAO SAMD21 (`seeed_xiao`), Arduino framework.
-- **USB:** HID composite via Adafruit TinyUSB. USB product string = `nena ilo lili`.
-  Report descriptor covers keyboard, mouse, and consumer control.
+- **USB:** keyboard + mouse + consumer HID via the **classic Arduino USB stack +
+  NicoHood HID-Project**. USB product string = `nena ilo lili`. (Adafruit
+  TinyUSB ≥1.0 — bundled with the PlatformIO Seeed core — does not enumerate on
+  the XIAO SAMD21, so it is not used.)
 - **Button:** momentary switch on GPIO **D1**, configured `INPUT_PULLUP`,
   active-low (pressed = LOW, to GND). Debounce ≈ 20 ms.
 - **LED:** onboard `LED_BUILTIN` only (active-low on XIAO — firmware inverts).
@@ -87,8 +89,8 @@ Non-blocking cooperative `loop()` — no `delay()`. Sections, top to bottom:
 
 1. **Constants** — pin assignments, debounce/hold thresholds, blink timings,
    jiggle interval/magnitude bounds.
-2. **HID setup** — TinyUSB report descriptor (keyboard + mouse + consumer),
-   device/product name, HID instance.
+2. **HID setup** — HID-Project `Keyboard`, `Mouse`, `Consumer` begun in
+   `setup()`; product name via `board_build.usb_product`.
 3. **Button FSM** — debounce, record press start, classify on release by
    duration; emit threshold pips during hold.
 4. **Key dispatch** — send the current key (keyboard or consumer) per cycle
@@ -106,20 +108,21 @@ button timing, LED queue state, next-jiggle timestamp.
 
 - **PlatformIO via `uv`** — run ephemerally with `uv run --with "platformio>=6.1"`.
   No `pyproject.toml` or lockfile.
-- **TinyUSB** — use the copy **bundled with the Seeed SAMD core** (no separate
-  `lib_deps`). `platformio.ini` adds the bundled include paths
-  (`.../Adafruit_TinyUSB_Arduino/src` and `.../src/arduino`). A standalone
-  `lib_deps` copy was rejected: it puts two TinyUSB versions on the include path
-  (ODR risk, larger flash). Bundled version is 1.18.3 and matches the core's API
-  (`setProductDescriptor`, `sendReport16`, `keyboardReport`, `mouseMove`).
+- **USB stack** — classic Arduino USB + **NicoHood HID-Project**
+  (`lib_deps = nicohood/HID-Project`). Adafruit TinyUSB was tried first and
+  rejected: the version bundled with the PlatformIO Seeed core (1.18.3) compiles
+  and links but never enumerates on the XIAO SAMD21, and the Seeed wiki confirms
+  TinyUSB ≥1.0 is unusable on this board (it recommends 0.10.5, which the current
+  core's glue cannot use). HID-Project on the classic stack works reliably.
 - **`platformio.ini`** — `[env:xiao]`, `board = seeed_xiao`,
-  `framework = arduino`, `-DUSE_TINYUSB`, bundled TinyUSB include paths. USB
-  product/manufacturer names set at runtime via `setProductDescriptor` (not
-  build flags).
+  `framework = arduino`, `lib_deps = nicohood/HID-Project`, and
+  `board_build.usb_product = nena ilo lili` (sets the USB product string cleanly,
+  overriding the board default).
 - **`Makefile`** (thin wrappers over `PIO = uv run --with "platformio>=6.1" pio`):
   - `make build`  → `$(PIO) run`
   - `make upload` → `$(PIO) run -t upload`
   - `make monitor`→ `$(PIO) device monitor`
+  - `make upmon`  → `$(PIO) run -t upload -t monitor`
   - `make clean`  → `$(PIO) run -t clean`
   - `make format` → `clang-format -i src/*.cpp`
 - **`.gitignore`** — `.pio/`, build artifacts, `compile_commands.json`.

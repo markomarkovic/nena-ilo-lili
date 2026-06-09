@@ -1,5 +1,5 @@
 #include <Arduino.h>
-#include <Adafruit_TinyUSB.h>
+#include <HID-Project.h>
 #include <math.h>
 
 // ============================ Constants ============================
@@ -11,8 +11,8 @@
 #define LED_OFF HIGH
 
 static const uint16_t DEBOUNCE_MS = 20;
-static const uint16_t HOLD_CYCLE_MS = 2000; // [2s,3s) release -> cycle key
-static const uint16_t HOLD_MOUSE_MS = 3000; // >=3s release    -> toggle mouse
+static const uint16_t HOLD_CYCLE_MS = 2000; // [2s,3s] release -> cycle key
+static const uint16_t HOLD_MOUSE_MS = 3000; // >3s release     -> toggle mouse
 
 static const uint16_t SHORT_ON_MS = 120;
 static const uint16_t SHORT_OFF_MS = 150;
@@ -26,20 +26,10 @@ static const uint16_t JIGGLE_MAX_MS = 5000;
 static const uint8_t JIGGLE_MIN_PX = 3;
 static const uint8_t JIGGLE_MAX_PX = 5;
 
-// ============================ HID ============================
-enum { RID_KEYBOARD = 1, RID_MOUSE, RID_CONSUMER };
-
-uint8_t const desc_hid_report[] = {
-    TUD_HID_REPORT_DESC_KEYBOARD(HID_REPORT_ID(RID_KEYBOARD)),
-    TUD_HID_REPORT_DESC_MOUSE(HID_REPORT_ID(RID_MOUSE)),
-    TUD_HID_REPORT_DESC_CONSUMER(HID_REPORT_ID(RID_CONSUMER)),
-};
-
-Adafruit_USBD_HID usb_hid;
-
 // ============================ State ============================
-enum KeyMode { KEY_ENTER = 0, KEY_ESC = 1, KEY_MUTE = 2, KEY_COUNT = 3 };
-static uint8_t keyMode = KEY_ENTER;
+// MODE_* (not KEY_*) to avoid colliding with HID-Project's KeyboardKeycode enum.
+enum KeyMode { MODE_ENTER = 0, MODE_ESC = 1, MODE_MUTE = 2, MODE_COUNT = 3 };
+static uint8_t keyMode = MODE_ENTER;
 
 static bool mouseMode = false;
 static uint32_t nextJiggleAt = 0;
@@ -105,38 +95,24 @@ void pip() {
 }
 
 // ============================ HID send ============================
-void sendKeyboard(uint8_t keycode) {
-  if (!usb_hid.ready()) return;
-  uint8_t keys[6] = {keycode, 0, 0, 0, 0, 0};
-  usb_hid.keyboardReport(RID_KEYBOARD, 0, keys);
-  delay(10);
-  usb_hid.keyboardRelease(RID_KEYBOARD);
-}
-
-void sendConsumer(uint16_t usage) {
-  if (!usb_hid.ready()) return;
-  usb_hid.sendReport16(RID_CONSUMER, usage);
-  delay(10);
-  usb_hid.sendReport16(RID_CONSUMER, 0);
-}
-
+// HID-Project's write() presses and releases in one call.
 void sendCurrentKey() {
   switch (keyMode) {
-  case KEY_ENTER:
-    sendKeyboard(HID_KEY_ENTER);
+  case MODE_ENTER:
+    Keyboard.write(KEY_ENTER);
     break;
-  case KEY_ESC:
-    sendKeyboard(HID_KEY_ESCAPE);
+  case MODE_ESC:
+    Keyboard.write(KEY_ESC);
     break;
-  case KEY_MUTE:
-    sendConsumer(HID_USAGE_CONSUMER_MUTE);
+  case MODE_MUTE:
+    Consumer.write(MEDIA_VOLUME_MUTE);
     break;
   }
 }
 
 // ============================ Actions ============================
 void cycleKey() {
-  keyMode = (keyMode + 1) % KEY_COUNT;
+  keyMode = (keyMode + 1) % MODE_COUNT;
   blinkKey();
 }
 
@@ -198,13 +174,12 @@ void updateMouse() {
   if (!mouseMode) return;
   if ((int32_t)(millis() - nextJiggleAt) < 0) return;
 
-  if (usb_hid.ready()) {
-    int8_t mag = random(JIGGLE_MIN_PX, JIGGLE_MAX_PX + 1);
-    float ang = random(0, 360) * 0.0174533f; // deg -> rad
-    int8_t dx = (int8_t)(cos(ang) * mag);
-    int8_t dy = (int8_t)(sin(ang) * mag);
-    usb_hid.mouseMove(RID_MOUSE, dx, dy);
-  }
+  int8_t mag = random(JIGGLE_MIN_PX, JIGGLE_MAX_PX + 1);
+  float ang = random(0, 360) * 0.0174533f; // deg -> rad
+  int8_t dx = (int8_t)(cos(ang) * mag);
+  int8_t dy = (int8_t)(sin(ang) * mag);
+  Mouse.move(dx, dy);
+
   scheduleNextJiggle();
 }
 
@@ -216,26 +191,12 @@ void setup() {
 
   randomSeed(analogRead(SEED_PIN) ^ micros());
 
-  TinyUSBDevice.setManufacturerDescriptor("nena");
-  TinyUSBDevice.setProductDescriptor("nena ilo lili");
-
-  usb_hid.setReportDescriptor(desc_hid_report, sizeof(desc_hid_report));
-  usb_hid.begin();
-
-  // If already enumerated, re-attach so the descriptors take effect.
-  if (TinyUSBDevice.mounted()) {
-    TinyUSBDevice.detach();
-    delay(10);
-    TinyUSBDevice.attach();
-  }
+  Keyboard.begin();
+  Consumer.begin();
+  Mouse.begin();
 }
 
 void loop() {
-#ifdef TINYUSB_NEED_POLLING_TASK
-  TinyUSBDevice.task();
-#endif
-  if (!TinyUSBDevice.mounted()) return;
-
   updateButton();
   updateMouse();
   updateLed();

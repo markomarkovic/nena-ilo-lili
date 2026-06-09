@@ -1,0 +1,72 @@
+# nena ilo lili
+
+A one-button USB HID device on a Seeeduino XIAO SAMD21. It enumerates as a HID
+composite named **nena ilo lili** and turns a single momentary button into a
+keystroke, a key selector, and a mouse jiggler.
+
+## Hardware
+
+- Seeeduino XIAO SAMD21
+- Momentary button between **D1** and **GND** (firmware uses the internal pull-up)
+
+### Wiring
+
+No external resistor needed — `D1` is configured `INPUT_PULLUP`, so it idles
+HIGH and reads LOW when the button is pressed (active-low).
+
+```
+  Seeeduino XIAO SAMD21
+  ┌────────────────────┐
+  │              [USB] │──── to host
+  │                    │
+  │ D1 ○───────────┐   │
+  │ GND ○──────┐   │   │
+  └────────────┼───┼───┘
+               │   │
+               │   │   momentary
+               │   └───○  ○───┐   push button
+               │              │
+               └──────────────┘
+
+  D1  ── button leg A
+  GND ── button leg B
+```
+
+Either button orientation works; a 4-pin tactile switch just needs one leg on
+`D1` and the diagonally-opposite leg on `GND`.
+
+## Build & flash
+
+```sh
+make build     # compile (first run downloads the SAMD toolchain; needs network)
+make upload    # flash over USB
+make monitor   # serial monitor
+```
+
+PlatformIO runs ephemerally through `uv run --with "platformio>=6.1"` — there is
+no `pyproject.toml` or lockfile. TinyUSB is the copy bundled with the Seeed SAMD
+core; `platformio.ini` only adds its include paths.
+
+## Usage
+
+| Gesture | Action |
+| ------- | ------ |
+| Tap (<2s) | Send the current key |
+| Hold 2–3s, release | Cycle key: ENTER → ESC → AUDIO MUTE → ENTER |
+| Hold >3s, release | Toggle mouse-jiggler mode |
+
+While holding, the LED pips once at 2s and again at 3s so you know which band
+you are in before releasing.
+
+## LED feedback (onboard LED, blink count + length)
+
+| Event | Pattern |
+| ----- | ------- |
+| Now ENTER | 1 short blink |
+| Now ESC | 2 short blinks |
+| Now AUDIO MUTE | 3 short blinks |
+| Mouse mode ON | 3 long blinks |
+| Mouse mode OFF | 1 long blink |
+
+Mouse mode jiggles 3–5 px in a random direction every 3–5 seconds. Key and mode
+reset to ENTER / off on power-up.

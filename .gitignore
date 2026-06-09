@@ -1,0 +1,19 @@
+# PlatformIO
+.pio/
+compile_commands.json
+
+# uv / Python
+.venv/
+__pycache__/
+
+# Build artifacts
+*.elf
+*.hex
+*.bin
+*.map
+
+# Plans (working docs)
+docs/superpowers/plans/
+
+# IDE
+.vscode/

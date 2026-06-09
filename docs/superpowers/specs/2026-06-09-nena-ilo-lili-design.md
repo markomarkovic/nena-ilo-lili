@@ -1,0 +1,135 @@
+# nena ilo lili — one-button HID keyboard
+
+Design spec. Date: 2026-06-09.
+
+## Summary
+
+A single-button USB HID device built on a Seeeduino XIAO SAMD21. It registers
+as a HID composite (keyboard + mouse + consumer control) named **"nena ilo
+lili"**. One momentary button sends a configurable key event on tap, cycles the
+key on a medium hold, and toggles a fake-mouse "jiggler" mode on a long hold.
+The onboard LED reports state through blink count and pattern.
+
+Firmware is a single `src/main.cpp`. The toolchain is PlatformIO managed through
+`uv`, wrapped by a thin Makefile. No host-side tests or simulator — kept
+deliberately simple.
+
+## Hardware
+
+- **MCU:** Seeeduino XIAO SAMD21 (`seeed_xiao`), Arduino framework.
+- **USB:** HID composite via Adafruit TinyUSB. USB product string = `nena ilo lili`.
+  Report descriptor covers keyboard, mouse, and consumer control.
+- **Button:** momentary switch on GPIO **D1**, configured `INPUT_PULLUP`,
+  active-low (pressed = LOW, to GND). Debounce ≈ 20 ms.
+- **LED:** onboard `LED_BUILTIN` only (active-low on XIAO — firmware inverts).
+  No RGB. All feedback is blink count + short/long pattern.
+
+## Button behavior
+
+The action is decided **on release**, based on how long the button was held.
+This avoids double-firing when a single continuous press crosses both
+thresholds.
+
+| Hold duration on release | Action |
+| ------------------------ | ------ |
+| `< 2s` (tap)             | Send the current key event |
+| `2s – 3s`                | Advance the key cycle (then blink new key) |
+| `> 3s`                   | Toggle fake-mouse mode on/off |
+
+**Threshold cues while holding:** a short LED pip when the hold crosses 2s, and
+another when it crosses 3s, so the user knows which band they are in before
+releasing.
+
+### Key cycle
+
+```
+ENTER → ESC → AUDIO MUTE → ENTER  (wraps)
+```
+
+- `ENTER` — keyboard Return.
+- `ESC` — keyboard Escape.
+- `AUDIO MUTE` — consumer control "Mute" usage.
+
+Mic mute is intentionally **excluded** (no reliable cross-OS HID usage).
+
+## LED feedback
+
+Count/pattern only; no color.
+
+| Event | Pattern |
+| ----- | ------- |
+| Key cycle → ENTER       | 1 short blink |
+| Key cycle → ESC         | 2 short blinks |
+| Key cycle → AUDIO MUTE  | 3 short blinks |
+| Mouse mode ON           | 3 long blinks |
+| Mouse mode OFF          | 1 long blink |
+| Hold crossed 2s         | 1 short pip (threshold cue) |
+| Hold crossed 3s         | 1 short pip (threshold cue) |
+
+Short vs long blink length distinguishes key-cycle feedback from mouse-mode
+feedback.
+
+## Fake-mouse mode (jiggler)
+
+When ON:
+
+- Every **3–5 s** (random interval) send one HID mouse move.
+- Movement magnitude **3–5 px** (random), random axis and random sign.
+- Non-blocking timer; independent of the button. Taps and holds still work
+  while jiggling runs.
+- RNG seeded from a floating analog pin at startup.
+
+When toggled OFF, jiggling stops immediately.
+
+## Architecture (single `src/main.cpp`)
+
+Non-blocking cooperative `loop()` — no `delay()`. Sections, top to bottom:
+
+1. **Constants** — pin assignments, debounce/hold thresholds, blink timings,
+   jiggle interval/magnitude bounds.
+2. **HID setup** — TinyUSB report descriptor (keyboard + mouse + consumer),
+   device/product name, HID instance.
+3. **Button FSM** — debounce, record press start, classify on release by
+   duration; emit threshold pips during hold.
+4. **Key dispatch** — send the current key (keyboard or consumer) per cycle
+   position.
+5. **LED blink queue** — non-blocking; enqueue a pattern (count + short/long),
+   serviced each loop by a millis timer.
+6. **Mouse jiggle timer** — non-blocking; when mode ON, fire random moves on the
+   random interval.
+7. `setup()` / `loop()`.
+
+State held in module-level variables: current key-cycle index, mouse-mode flag,
+button timing, LED queue state, next-jiggle timestamp.
+
+## Build & tooling
+
+- **PlatformIO via `uv`** — run ephemerally with `uv run --with "platformio>=6.1"`.
+  No `pyproject.toml` or lockfile.
+- **TinyUSB** — use the copy **bundled with the Seeed SAMD core** (no separate
+  `lib_deps`). `platformio.ini` adds the bundled include paths
+  (`.../Adafruit_TinyUSB_Arduino/src` and `.../src/arduino`). A standalone
+  `lib_deps` copy was rejected: it puts two TinyUSB versions on the include path
+  (ODR risk, larger flash). Bundled version is 1.18.3 and matches the core's API
+  (`setProductDescriptor`, `sendReport16`, `keyboardReport`, `mouseMove`).
+- **`platformio.ini`** — `[env:xiao]`, `board = seeed_xiao`,
+  `framework = arduino`, `-DUSE_TINYUSB`, bundled TinyUSB include paths. USB
+  product/manufacturer names set at runtime via `setProductDescriptor` (not
+  build flags).
+- **`Makefile`** (thin wrappers over `PIO = uv run --with "platformio>=6.1" pio`):
+  - `make build`  → `$(PIO) run`
+  - `make upload` → `$(PIO) run -t upload`
+  - `make monitor`→ `$(PIO) device monitor`
+  - `make clean`  → `$(PIO) run -t clean`
+  - `make format` → `clang-format -i src/*.cpp`
+- **`.gitignore`** — `.pio/`, build artifacts, `compile_commands.json`.
+- **`.clang-format`**, **`AGENTS.md`**.
+- **No** host tests or simulator.
+
+## Out of scope
+
+- Mic mute key.
+- RGB / colored LED feedback.
+- Configuration persistence across power cycles (cycle position and mouse mode
+  reset to defaults — ENTER, mouse off — on boot).
+- Host-side simulator and unit tests.

@@ -95,8 +95,24 @@ void pip() {
 }
 
 // ============================ HID send ============================
+// If the host has suspended the USB bus (deep sleep / S3), issue an upstream
+// resume so a button press can wake the computer, then wait briefly for the bus
+// to recover before the HID report goes out. Requires the host to have enabled
+// remote wakeup (the "allow this device to wake the computer" setting).
+// SAMD21-specific: FSMSTATE 0x4 == SUSPEND.
+static void wakeHostIfSuspended() {
+  if (USB->DEVICE.FSMSTATUS.bit.FSMSTATE != USB_FSMSTATUS_FSMSTATE_SUSPEND_Val) return;
+  USB->DEVICE.CTRLB.bit.UPRSM = 1; // upstream resume (remote wakeup)
+  uint32_t t0 = millis();
+  while (USB->DEVICE.FSMSTATUS.bit.FSMSTATE == USB_FSMSTATUS_FSMSTATE_SUSPEND_Val &&
+         millis() - t0 < 25) {
+  }
+  delay(5);
+}
+
 // HID-Project's write() presses and releases in one call.
 void sendCurrentKey() {
+  wakeHostIfSuspended();
   switch (keyMode) {
   case MODE_ENTER:
     Keyboard.write(KEY_ENTER);

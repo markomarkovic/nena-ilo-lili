@@ -63,6 +63,9 @@ UF2 bootloader (it mounts as a disk), then `make upload`.
 While holding, the LED pips once at 2s and again at 3s so you know which band
 you are in before releasing.
 
+A tap also issues a USB remote-wakeup, so it can wake a sleeping computer —
+provided the host has "allow this device to wake the computer" enabled for it.
+
 ## LED feedback (onboard LED, blink count + length)
 
 | Event | Pattern |

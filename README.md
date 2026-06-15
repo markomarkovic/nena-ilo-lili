@@ -57,24 +57,28 @@ UF2 bootloader (it mounts as a disk), then `make upload`.
 | Gesture | Action |
 | ------- | ------ |
 | Tap (<2s) | Send the current key |
-| Hold 2–3s, release | Cycle key: ENTER → ESC → AUDIO MUTE → ENTER |
-| Hold >3s, release | Toggle mouse-jiggler mode |
+| Hold 2–6s, release | Cycle key: ENTER → ESC → AUDIO MUTE → ENTER |
+| Hold >6s, release | Toggle mouse-jiggler mode |
 
-While holding, the LED pips once at 2s and again at 3s so you know which band
-you are in before releasing.
+While holding, the LED pips (orange) once at 2s and again at 6s so you know
+which band you are in before releasing.
 
 A tap also issues a USB remote-wakeup, so it can wake a sleeping computer —
 provided the host has "allow this device to wake the computer" enabled for it.
 
-## LED feedback (onboard LED, blink count + length)
+## LED feedback (onboard LEDs)
 
-| Event | Pattern |
-| ----- | ------- |
-| Now ENTER | 1 short blink |
-| Now ESC | 2 short blinks |
-| Now AUDIO MUTE | 3 short blinks |
-| Mouse mode ON | 3 long blinks |
-| Mouse mode OFF | 1 long blink |
+Two onboard colors: **blue** = TX LED (PA19), **orange** = user LED (PA17).
+(The RX LED is also blue and is left dark.)
+
+| Event | LED |
+| ----- | --- |
+| Now ENTER | blue, 1 short blink |
+| Now ESC | blue, 2 short blinks |
+| Now AUDIO MUTE | blue, 3 short blinks |
+| Mouse mode ON | blue, 5 short blinks |
+| Mouse mode OFF | blue, 2 long blinks |
+| Hold crossed 2 s / 6 s | orange pip |
 
 Mouse mode jiggles 3–5 px in a random direction every 3–5 seconds. Key and mode
 reset to ENTER / off on power-up.

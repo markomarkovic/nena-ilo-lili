@@ -23,8 +23,11 @@ deliberately simple.
   the XIAO SAMD21, so it is not used.)
 - **Button:** momentary switch on GPIO **D1**, configured `INPUT_PULLUP`,
   active-low (pressed = LOW, to GND). Debounce ≈ 20 ms.
-- **LED:** onboard `LED_BUILTIN` only (active-low on XIAO — firmware inverts).
-  No RGB. All feedback is blink count + short/long pattern.
+- **LEDs:** onboard LEDs (all active-low) re-used as status indicators. The user
+  LED (PA17) is orange; both the TX (PA19) and RX (PA18) LEDs are blue. The
+  firmware uses orange + the TX blue; the RX blue is kept dark. The Seeed core
+  pulses TX/RX on USB transfers, so the firmware re-asserts all three every loop
+  to keep them under its control.
 
 ## Button behavior
 
@@ -35,12 +38,12 @@ thresholds.
 | Hold duration on release | Action |
 | ------------------------ | ------ |
 | `< 2s` (tap)             | Send the current key event |
-| `2s – 3s`                | Advance the key cycle (then blink new key) |
-| `> 3s`                   | Toggle fake-mouse mode on/off |
+| `2s – 6s`                | Advance the key cycle (then blink new key) |
+| `> 6s`                   | Toggle fake-mouse mode on/off |
 
-**Threshold cues while holding:** a short LED pip when the hold crosses 2s, and
-another when it crosses 3s, so the user knows which band they are in before
-releasing.
+**Threshold cues while holding:** a short orange LED pip when the hold crosses
+2s, and another when it crosses 6s, so the user knows which band they are in
+before releasing.
 
 ### Key cycle
 
@@ -56,20 +59,17 @@ Mic mute is intentionally **excluded** (no reliable cross-OS HID usage).
 
 ## LED feedback
 
-Count/pattern only; no color.
+Colored, using the three onboard LEDs.
 
-| Event | Pattern |
-| ----- | ------- |
-| Key cycle → ENTER       | 1 short blink |
-| Key cycle → ESC         | 2 short blinks |
-| Key cycle → AUDIO MUTE  | 3 short blinks |
-| Mouse mode ON           | 3 long blinks |
-| Mouse mode OFF          | 1 long blink |
-| Hold crossed 2s         | 1 short pip (threshold cue) |
-| Hold crossed 3s         | 1 short pip (threshold cue) |
-
-Short vs long blink length distinguishes key-cycle feedback from mouse-mode
-feedback.
+| Event | LED |
+| ----- | --- |
+| Key cycle → ENTER       | blue, 1 short blink |
+| Key cycle → ESC         | blue, 2 short blinks |
+| Key cycle → AUDIO MUTE  | blue, 3 short blinks |
+| Mouse mode ON           | blue, 5 short blinks |
+| Mouse mode OFF          | blue, 2 long blinks |
+| Hold crossed 2s         | orange pip (threshold cue) |
+| Hold crossed 6s         | orange pip (threshold cue) |
 
 ## Fake-mouse mode (jiggler)
 
@@ -132,7 +132,6 @@ button timing, LED queue state, next-jiggle timestamp.
 ## Out of scope
 
 - Mic mute key.
-- RGB / colored LED feedback.
 - Configuration persistence across power cycles (cycle position and mouse mode
   reset to defaults — ENTER, mouse off — on boot).
 - Host-side simulator and unit tests.

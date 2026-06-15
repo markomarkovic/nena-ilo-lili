@@ -19,11 +19,13 @@ See `docs/superpowers/specs/2026-06-09-nena-ilo-lili-design.md` for the full des
 ## Behavior
 
 - Tap (<2s): send the current key (ENTER / ESC / AUDIO MUTE).
-- Hold 2–3s, release: advance the key cycle (ENTER → ESC → AUDIO MUTE → ENTER).
-- Hold >3s, release: toggle fake-mouse (jiggler) mode.
-- LED (onboard, blink-count only): key cycle = N short blinks (ENTER=1, ESC=2,
-  MUTE=3); mouse ON = 3 long blinks; mouse OFF = 1 long blink; threshold pip at
-  2s and 3s while holding.
+- Hold 2–6s, release: advance the key cycle (ENTER → ESC → AUDIO MUTE → ENTER).
+- Hold >6s, release: toggle fake-mouse (jiggler) mode.
+- LEDs (onboard): blue (TX) = key cycle (ENTER=1, ESC=2, MUTE=3 short blinks)
+  and mouse ON 5 short / OFF 2 long blinks; orange (user) = 2s/6s hold pips. The
+  RX LED is also blue and kept dark. The core pulses TX/RX on USB transfers, so
+  `updateLed()` re-asserts all three pins every loop to keep them under our
+  control.
 
 ## Conventions
 

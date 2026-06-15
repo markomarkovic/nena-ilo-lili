@@ -6,13 +6,19 @@
 #define BUTTON_PIN D1
 #define SEED_PIN A0
 
-// LED is active-low on the XIAO SAMD21
+// All three onboard LEDs are active-low on the XIAO SAMD21.
 #define LED_ON LOW
 #define LED_OFF HIGH
 
+// Onboard LEDs re-used as status indicators. The user LED is orange; both the
+// TX and RX LEDs are blue. We use orange + the TX blue for status; RX is dark.
+#define LED_ORANGE LED_BUILTIN // PA17, user LED (orange)
+#define LED_BLUE PIN_LED_TXL   // PA19, TX LED (blue)
+#define LED_BLUE2 PIN_LED_RXL  // PA18, RX LED (blue), unused — kept dark
+
 static const uint16_t DEBOUNCE_MS = 20;
-static const uint16_t HOLD_CYCLE_MS = 2000; // [2s,3s] release -> cycle key
-static const uint16_t HOLD_MOUSE_MS = 3000; // >3s release     -> toggle mouse
+static const uint16_t HOLD_CYCLE_MS = 2000; // [2s,6s] release -> cycle key
+static const uint16_t HOLD_MOUSE_MS = 6000; // >6s release      -> toggle mouse
 
 static const uint16_t SHORT_ON_MS = 120;
 static const uint16_t SHORT_OFF_MS = 150;
@@ -34,7 +40,8 @@ static uint8_t keyMode = MODE_ENTER;
 static bool mouseMode = false;
 static uint32_t nextJiggleAt = 0;
 
-// LED blink engine
+// LED blink engine (one sequence at a time, on a chosen color pin)
+static uint8_t blinkPin = LED_ORANGE;
 static uint8_t ledPulsesLeft = 0;
 static bool ledPhaseOn = false;
 static uint32_t ledPhaseUntil = 0;
@@ -47,7 +54,7 @@ static bool btnState = HIGH; // HIGH = released (INPUT_PULLUP)
 static uint32_t btnChangedAt = 0;
 static uint32_t pressStart = 0;
 static bool pipped2s = false;
-static bool pipped3s = false;
+static bool pipped6s = false;
 
 // Forward declarations (this is a .cpp, no auto-prototyping)
 void cycleKey();
@@ -56,42 +63,48 @@ void scheduleNextJiggle();
 void sendCurrentKey();
 
 // ============================ LED engine ============================
-void startBlink(uint8_t count, uint16_t onMs, uint16_t offMs) {
+void startBlink(uint8_t pin, uint8_t count, uint16_t onMs, uint16_t offMs) {
+  blinkPin = pin;
   ledPulsesLeft = count;
   ledOnMs = onMs;
   ledOffMs = offMs;
   ledPhaseOn = true;
   ledPhaseUntil = millis() + onMs;
-  digitalWrite(LED_BUILTIN, LED_ON);
 }
 
+// Advance the blink phase, then re-assert every LED each loop. The Seeed core
+// pulses the TX/RX LEDs LOW on any USB endpoint transfer (HID reports included);
+// re-asserting here overrides those transient pulses so the LEDs stay under our
+// control (the override wins within one ~microsecond loop, so it's invisible).
 void updateLed() {
-  if (ledPulsesLeft == 0) return;
-  if ((int32_t)(millis() - ledPhaseUntil) < 0) return;
-
-  if (ledPhaseOn) {
-    digitalWrite(LED_BUILTIN, LED_OFF);
-    ledPhaseOn = false;
-    ledPulsesLeft--;
-    ledPhaseUntil = millis() + ledOffMs;
-  } else if (ledPulsesLeft > 0) {
-    digitalWrite(LED_BUILTIN, LED_ON);
-    ledPhaseOn = true;
-    ledPhaseUntil = millis() + ledOnMs;
+  if (ledPulsesLeft > 0 && (int32_t)(millis() - ledPhaseUntil) >= 0) {
+    if (ledPhaseOn) {
+      ledPhaseOn = false;
+      ledPulsesLeft--;
+      ledPhaseUntil = millis() + ledOffMs;
+    } else if (ledPulsesLeft > 0) {
+      ledPhaseOn = true;
+      ledPhaseUntil = millis() + ledOnMs;
+    }
   }
+
+  digitalWrite(LED_ORANGE, LED_OFF);
+  digitalWrite(LED_BLUE, LED_OFF);
+  digitalWrite(LED_BLUE2, LED_OFF);
+  if (ledPulsesLeft > 0 && ledPhaseOn) digitalWrite(blinkPin, LED_ON);
 }
 
 void blinkKey() {
-  startBlink(keyMode + 1, SHORT_ON_MS, SHORT_OFF_MS);
+  startBlink(LED_BLUE, keyMode + 1, SHORT_ON_MS, SHORT_OFF_MS);
 }
 void blinkMouseOn() {
-  startBlink(3, LONG_ON_MS, LONG_OFF_MS);
+  startBlink(LED_BLUE, 5, SHORT_ON_MS, SHORT_OFF_MS);
 }
 void blinkMouseOff() {
-  startBlink(1, LONG_ON_MS, LONG_OFF_MS);
+  startBlink(LED_BLUE, 2, LONG_ON_MS, LONG_OFF_MS);
 }
 void pip() {
-  startBlink(1, PIP_ON_MS, PIP_OFF_MS);
+  startBlink(LED_ORANGE, 1, PIP_ON_MS, PIP_OFF_MS);
 }
 
 // ============================ HID send ============================
@@ -159,7 +172,7 @@ void updateButton() {
     if (btnState == LOW) { // pressed
       pressStart = millis();
       pipped2s = false;
-      pipped3s = false;
+      pipped6s = false;
     } else { // released -> classify by hold duration
       uint32_t held = millis() - pressStart;
       if (held > HOLD_MOUSE_MS)
@@ -178,9 +191,9 @@ void updateButton() {
       pip();
       pipped2s = true;
     }
-    if (!pipped3s && held >= HOLD_MOUSE_MS) {
+    if (!pipped6s && held >= HOLD_MOUSE_MS) {
       pip();
-      pipped3s = true;
+      pipped6s = true;
     }
   }
 }
@@ -201,8 +214,13 @@ void updateMouse() {
 
 // ============================ setup / loop ============================
 void setup() {
-  pinMode(LED_BUILTIN, OUTPUT);
-  digitalWrite(LED_BUILTIN, LED_OFF);
+  pinMode(LED_ORANGE, OUTPUT);
+  pinMode(LED_BLUE, OUTPUT);
+  pinMode(LED_BLUE2, OUTPUT);
+  digitalWrite(LED_ORANGE, LED_OFF);
+  digitalWrite(LED_BLUE, LED_OFF);
+  digitalWrite(LED_BLUE2, LED_OFF);
+
   pinMode(BUTTON_PIN, INPUT_PULLUP);
 
   randomSeed(analogRead(SEED_PIN) ^ micros());

@@ -56,12 +56,28 @@ UF2 bootloader (it mounts as a disk), then `make upload`.
 
 | Gesture | Action |
 | ------- | ------ |
-| Tap (<2s) | Send the current key |
-| Hold 2–6s, release | Cycle key: ENTER → ESC → AUDIO MUTE → ENTER |
-| Hold >6s, release | Toggle mouse-jiggler mode |
+| Tap (<6s) | Send the current key |
+| Hold 6–10s, release | Toggle mouse-jiggler mode |
+| Hold ≥10s, release | Enter the config wizard |
 
-While holding, the LED pips (orange) once at 2s and again at 6s so you know
+While holding, the LED pips (orange) once at 6s and again at 10s so you know
 which band you are in before releasing.
+
+**Config wizard:** enter it with a ≥10s hold. Once active, the orange LED stays
+solid and the device types its prompts into whatever text field is focused on
+the host. Single-press to advance through options; hold 2s to confirm a
+selection. The wizard lets you pick any key — first choose a category (Control,
+Media, Letter, Number, Symbol), then a specific entry. Confirming saves the
+choice to flash and reboots the device. The default key is ENTER. A countdown
+abort and a 30s idle timeout also reboot without saving.
+
+**Keyboard layout:** a USB HID keyboard sends key *positions*, which the host
+maps to characters using its active layout. Control and Media keys (ENTER, ESC,
+TAB, arrows, volume, etc.) are layout-independent and always send correctly. The
+Letter / Number / Symbol keys — and the wizard's typed prompts — assume a **US
+layout** on the host; on another layout (e.g. QWERTZ) some characters appear
+remapped (`y`↔`z`, punctuation shifts). The prompts stay legible regardless, but
+a character key only produces its intended glyph on a US-layout host.
 
 A tap also issues a USB remote-wakeup, so it can wake a sleeping computer —
 provided the host has "allow this device to wake the computer" enabled for it.
@@ -73,12 +89,10 @@ Two onboard colors: **blue** = TX LED (PA19), **orange** = user LED (PA17).
 
 | Event | LED |
 | ----- | --- |
-| Now ENTER | blue, 1 short blink |
-| Now ESC | blue, 2 short blinks |
-| Now AUDIO MUTE | blue, 3 short blinks |
 | Mouse mode ON | blue, 5 short blinks |
 | Mouse mode OFF | blue, 2 long blinks |
-| Hold crossed 2 s / 6 s | orange pip |
+| Hold crossed 6s / 10s | orange pip |
+| Config wizard active | orange, solid |
 
 Mouse mode jiggles 3–5 px in a random direction every 3–5 seconds.
 

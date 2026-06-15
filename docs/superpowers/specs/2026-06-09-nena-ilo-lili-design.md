@@ -2,6 +2,10 @@
 
 Design spec. Date: 2026-06-09.
 
+> **Superseded in part (2026-06-15):** the fixed key cycle and 2–6s hold band are
+> replaced by the config-mode wizard. See
+> `2026-06-15-config-mode-wizard-design.md`.
+
 ## Summary
 
 A single-button USB HID device built on a Seeeduino XIAO SAMD21. It registers

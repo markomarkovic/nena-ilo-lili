@@ -6,8 +6,8 @@ Instructions for AI agents working on this codebase.
 
 `nena ilo lili` is a one-button USB HID device on a Seeeduino XIAO SAMD21. It
 registers as a USB HID (keyboard + mouse + consumer) and turns a single
-momentary button into a configurable keystroke, a key-cycle selector, and a
-mouse jiggler. All firmware lives in a single `src/main.cpp`.
+momentary button into a configurable keystroke and a mouse jiggler. All
+firmware lives in a single `src/main.cpp`.
 
 USB uses the **classic Arduino USB stack + NicoHood HID-Project**, NOT TinyUSB.
 Adafruit TinyUSB ≥1.0 (the version bundled with the PlatformIO Seeed core) does
@@ -18,17 +18,24 @@ See `docs/superpowers/specs/2026-06-09-nena-ilo-lili-design.md` for the full des
 
 ## Behavior
 
-- Tap (<2s): send the current key (ENTER / ESC / AUDIO MUTE).
-- Hold 2–6s, release: advance the key cycle (ENTER → ESC → AUDIO MUTE → ENTER).
-- Hold >6s, release: toggle fake-mouse (jiggler) mode.
-- Persistence: key mode + mouse mode are saved to flash on each change and
-  restored on boot via `cmaglie/FlashStorage` (SAMD21 has no EEPROM). A magic
-  byte gates validity; fresh flash after an upload falls back to defaults.
-- LEDs (onboard): blue (TX) = key cycle (ENTER=1, ESC=2, MUTE=3 short blinks)
-  and mouse ON 5 short / OFF 2 long blinks; orange (user) = 2s/6s hold pips. The
-  RX LED is also blue and kept dark. The core pulses TX/RX on USB transfers, so
-  `updateLed()` re-asserts all three pins every loop to keep them under our
-  control.
+- Tap (<6s): send the current key (any configured key/media/char).
+- Hold 6–10s, release: toggle fake-mouse (jiggler) mode.
+- Hold ≥10s, release: enter the modal config wizard (types prompts to the host;
+  pick a category then a key with single presses + 2s-hold to confirm; saves and
+  reboots). See `docs/superpowers/specs/2026-06-15-config-mode-wizard-design.md`.
+- Persistence: the key descriptor (kind + code) + mouse mode are saved to flash
+  on change and restored on boot via `cmaglie/FlashStorage`. A magic byte gates
+  validity; fresh flash falls back to default ENTER.
+- Keyboard layout: HID sends key positions, not characters. Control/Media keys
+  are layout-independent; Letter/Number/Symbol keys and the wizard's typed
+  prompts assume a US host layout. Prompt text is kept to letters/digits/spaces
+  (no `[]:'/`) so it stays legible on remapping layouts like QWERTZ. `typeStr`
+  sends one char at a time with a small delay so the host drops no reports.
+- LEDs (onboard): blue (TX) = mouse ON 5 short / OFF 2 long blinks; orange
+  (user) = held solid while the config wizard is active, pips at the 6s/10s hold
+  thresholds. The RX LED is also blue and kept dark. The core pulses TX/RX on
+  USB transfers, so `updateLed()` re-asserts all three pins every loop to keep
+  them under our control.
 
 ## Conventions
 

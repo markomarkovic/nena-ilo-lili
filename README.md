@@ -99,3 +99,14 @@ Mouse mode jiggles 3–5 px in a random direction every 3–5 seconds.
 The current key and mouse mode are saved to flash and restored on power-up, so
 the device comes back in the mode it was last in. (A fresh firmware upload wipes
 the saved state, so the first boot after flashing defaults to ENTER / mouse off.)
+
+## License
+
+- **Firmware and other source** (`src/`, `Makefile`, `platformio.ini`,
+  `.clang-format`): [MIT](LICENSE).
+- **Hardware design files and documentation** (`cad/`, `docs/`):
+  [CC-BY-4.0](LICENSE-CC-BY-4.0) — © 2026 Marko Marković, free to use, modify,
+  and share with attribution.
+
+Bundled software dependencies keep their own licenses: HID-Project (MIT),
+FlashStorage and the Arduino SAMD core (LGPL-2.1).

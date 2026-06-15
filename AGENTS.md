@@ -21,6 +21,9 @@ See `docs/superpowers/specs/2026-06-09-nena-ilo-lili-design.md` for the full des
 - Tap (<2s): send the current key (ENTER / ESC / AUDIO MUTE).
 - Hold 2–6s, release: advance the key cycle (ENTER → ESC → AUDIO MUTE → ENTER).
 - Hold >6s, release: toggle fake-mouse (jiggler) mode.
+- Persistence: key mode + mouse mode are saved to flash on each change and
+  restored on boot via `cmaglie/FlashStorage` (SAMD21 has no EEPROM). A magic
+  byte gates validity; fresh flash after an upload falls back to defaults.
 - LEDs (onboard): blue (TX) = key cycle (ENTER=1, ESC=2, MUTE=3 short blinks)
   and mouse ON 5 short / OFF 2 long blinks; orange (user) = 2s/6s hold pips. The
   RX LED is also blue and kept dark. The core pulses TX/RX on USB transfers, so

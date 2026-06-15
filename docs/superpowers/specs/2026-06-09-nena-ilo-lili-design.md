@@ -129,9 +129,16 @@ button timing, LED queue state, next-jiggle timestamp.
 - **`.clang-format`**, **`AGENTS.md`**.
 - **No** host tests or simulator.
 
+## Persistence
+
+Key mode and mouse mode are saved to flash on every change and restored on boot,
+so the device comes up in the mode it was last in. SAMD21 has no EEPROM, so this
+uses the `cmaglie/FlashStorage` library (flash-emulated EEPROM). A magic byte
+marks a valid record; a fresh flash (e.g. just after a firmware upload) fails the
+check and the device falls back to defaults (ENTER, mouse off). Writes happen
+only on a mode change (human-paced), so flash wear is a non-issue.
+
 ## Out of scope
 
 - Mic mute key.
-- Configuration persistence across power cycles (cycle position and mouse mode
-  reset to defaults — ENTER, mouse off — on boot).
 - Host-side simulator and unit tests.

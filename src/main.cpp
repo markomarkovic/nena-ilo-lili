@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <FlashStorage.h>
 #include <HID-Project.h>
 #include <math.h>
 
@@ -40,6 +41,17 @@ static uint8_t keyMode = MODE_ENTER;
 static bool mouseMode = false;
 static uint32_t nextJiggleAt = 0;
 
+// Persisted settings (SAMD21 has no EEPROM; FlashStorage emulates it in flash).
+// MAGIC marks a written record; fresh/erased flash won't match, so we fall back
+// to defaults on first boot after a firmware upload.
+struct Settings {
+  uint8_t magic;
+  uint8_t keyMode;
+  uint8_t mouseMode;
+};
+static const uint8_t SETTINGS_MAGIC = 0x4E; // 'N'
+FlashStorage(settingsStore, Settings);
+
 // LED blink engine (one sequence at a time, on a chosen color pin)
 static uint8_t blinkPin = LED_ORANGE;
 static uint8_t ledPulsesLeft = 0;
@@ -61,6 +73,21 @@ void cycleKey();
 void toggleMouse();
 void scheduleNextJiggle();
 void sendCurrentKey();
+
+// ============================ Persistence ============================
+// Written on each mode change (human-paced, so flash wear is a non-issue).
+void saveSettings() {
+  Settings s = {SETTINGS_MAGIC, keyMode, (uint8_t)mouseMode};
+  settingsStore.write(s);
+}
+
+void loadSettings() {
+  Settings s = settingsStore.read();
+  if (s.magic != SETTINGS_MAGIC) return; // first boot / fresh flash -> defaults
+  if (s.keyMode < MODE_COUNT) keyMode = s.keyMode;
+  mouseMode = s.mouseMode != 0;
+  if (mouseMode) scheduleNextJiggle();
+}
 
 // ============================ LED engine ============================
 void startBlink(uint8_t pin, uint8_t count, uint16_t onMs, uint16_t offMs) {
@@ -142,6 +169,7 @@ void sendCurrentKey() {
 // ============================ Actions ============================
 void cycleKey() {
   keyMode = (keyMode + 1) % MODE_COUNT;
+  saveSettings();
   blinkKey();
 }
 
@@ -151,6 +179,7 @@ void scheduleNextJiggle() {
 
 void toggleMouse() {
   mouseMode = !mouseMode;
+  saveSettings();
   if (mouseMode) {
     scheduleNextJiggle();
     blinkMouseOn();
@@ -224,6 +253,8 @@ void setup() {
   pinMode(BUTTON_PIN, INPUT_PULLUP);
 
   randomSeed(analogRead(SEED_PIN) ^ micros());
+
+  loadSettings();
 
   Keyboard.begin();
   Consumer.begin();

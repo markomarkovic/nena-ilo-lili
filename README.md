@@ -80,5 +80,8 @@ Two onboard colors: **blue** = TX LED (PA19), **orange** = user LED (PA17).
 | Mouse mode OFF | blue, 2 long blinks |
 | Hold crossed 2 s / 6 s | orange pip |
 
-Mouse mode jiggles 3–5 px in a random direction every 3–5 seconds. Key and mode
-reset to ENTER / off on power-up.
+Mouse mode jiggles 3–5 px in a random direction every 3–5 seconds.
+
+The current key and mouse mode are saved to flash and restored on power-up, so
+the device comes back in the mode it was last in. (A fresh firmware upload wipes
+the saved state, so the first boot after flashing defaults to ENTER / mouse off.)

@@ -1,5 +1,7 @@
 # nena ilo lili
 
+![assembled photo](./cad/nena-ilo-lili-assembled.webp)
+
 A one-button USB HID device on a Seeeduino XIAO SAMD21. It enumerates as a HID
 composite named **nena ilo lili** and turns a single momentary button into a
 keystroke, a key selector, and a mouse jiggler.
